@@ -49,6 +49,17 @@ test.describe('Roaster atlas', () => {
 		await expect(page.locator('.detail .overview')).toBeVisible();
 	});
 
+	test('tier chips jump to their task section', async ({ page }) => {
+		await page.goto('/');
+		const annual = page.locator('#tier-annual');
+		await expect(annual).toBeAttached();
+
+		await page.locator('.tier-stat', { hasText: 'Annual' }).click();
+		// The flash is short-lived, so check it before waiting on the smooth scroll.
+		await expect(annual).toHaveClass(/flash/);
+		await expect(annual).toBeInViewport();
+	});
+
 	test('switches to the Probat L12 with its own tiers, tasks and videos', async ({ page }) => {
 		await page.goto('/');
 		await page.locator('.roaster-chip', { hasText: 'L12' }).click();

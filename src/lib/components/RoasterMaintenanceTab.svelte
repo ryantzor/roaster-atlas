@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import RoasterViewer from './RoasterViewer.svelte';
 	import { ROASTERS } from '$lib/roasters';
@@ -59,6 +60,25 @@
 		viewer?.resetView();
 	}
 
+	let flashTier: string | null = null;
+	let flashTimer: ReturnType<typeof setTimeout>;
+
+	/** Scroll to a tier's task section and flash it so the jump is obvious. */
+	function jumpToTier(id: string) {
+		const target = document.getElementById(`tier-${id}`);
+		if (!target) return;
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+
+		// Clear first so re-clicking the same tier restarts the CSS animation.
+		clearTimeout(flashTimer);
+		flashTier = null;
+		void tick().then(() => {
+			flashTier = id;
+			flashTimer = setTimeout(() => (flashTier = null), 1600);
+		});
+	}
+
 	function onKey(e: KeyboardEvent) {
 		const el = e.target as HTMLElement;
 		if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
@@ -98,13 +118,22 @@
 		<div class="tier-strip">
 			{#each tiers as tier (tier.id)}
 				{@const count = tasks.filter((t) => t.tier === tier.id).length}
-				<div class="tier-stat" style="--c: {tier.color}">
+				<button
+					type="button"
+					class="tier-stat"
+					style="--c: {tier.color}"
+					disabled={count === 0}
+					title={count ? `Jump to ${tier.label} tasks` : `No ${tier.label.toLowerCase()} tasks yet`}
+					aria-label={`Jump to ${tier.label} tasks (${count})`}
+					on:click={() => jumpToTier(tier.id)}
+				>
 					<span class="tier-count">{count}</span>
 					<span class="tier-text">
 						<span class="tier-label">{tier.label}</span>
 						<span class="tier-cadence">{tier.cadence}</span>
 					</span>
-				</div>
+					{#if count}<span class="tier-jump" aria-hidden="true">↓</span>{/if}
+				</button>
 			{/each}
 		</div>
 	</header>
@@ -356,7 +385,12 @@
 		{#each tiers as tier (tier.id)}
 			{@const group = tasks.filter((t) => t.tier === tier.id)}
 			{#if group.length}
-				<div class="task-group" style="--c: {tier.color}">
+				<div
+					class="task-group"
+					class:flash={flashTier === tier.id}
+					id={`tier-${tier.id}`}
+					style="--c: {tier.color}"
+				>
 					<div class="group-head">
 						<span class="group-bar"></span>
 						<h3>{tier.label}</h3>
@@ -477,6 +511,46 @@
 		background: var(--color-surface);
 		border-radius: 10px;
 		border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+		color: var(--color-text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			background 0.15s,
+			transform 0.15s;
+	}
+
+	.tier-stat:not(:disabled):hover,
+	.tier-stat:not(:disabled):focus-visible {
+		border-color: color-mix(in srgb, var(--c) 70%, transparent);
+		background: color-mix(in srgb, var(--c) 9%, var(--color-surface));
+		transform: translateY(-1px);
+	}
+
+	.tier-stat:not(:disabled):active {
+		transform: translateY(0);
+	}
+
+	.tier-stat:disabled {
+		cursor: default;
+		opacity: 0.55;
+	}
+
+	.tier-jump {
+		font-size: 0.8rem;
+		line-height: 1;
+		color: var(--c);
+		opacity: 0.55;
+		transition:
+			opacity 0.15s,
+			transform 0.15s;
+	}
+
+	.tier-stat:not(:disabled):hover .tier-jump,
+	.tier-stat:not(:disabled):focus-visible .tier-jump {
+		opacity: 1;
+		transform: translateY(2px);
 	}
 
 	.tier-count {
@@ -964,6 +1038,26 @@
 		gap: 1.25rem;
 	}
 
+	.task-group {
+		scroll-margin-top: 1rem;
+	}
+
+	.task-group.flash {
+		animation: tier-flash 1.5s ease-out;
+	}
+
+	@keyframes tier-flash {
+		0%,
+		35% {
+			outline: 2px solid var(--c);
+			outline-offset: 5px;
+		}
+		100% {
+			outline: 2px solid transparent;
+			outline-offset: 5px;
+		}
+	}
+
 	.group-head {
 		display: flex;
 		align-items: center;
@@ -1108,6 +1202,17 @@
 
 		.hint {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.task-group.flash {
+			animation: none;
+		}
+
+		.tier-stat,
+		.tier-jump {
+			transition: none;
 		}
 	}
 </style>
