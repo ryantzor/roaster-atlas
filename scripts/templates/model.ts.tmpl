@@ -1,0 +1,72 @@
+// {{BRAND}} {{MODEL}} — 3D geometry, built with three.js in code (no model files).
+//
+// Units are roughly 1 = 100 mm. +y is up, +z is the front (door side).
+// Give a mesh a part id with add(..., 'partId') and tasks can highlight it.
+// Movement in Explode mode comes from partGroup('name', [x, y, z]).
+import * as THREE from 'three';
+import type { ModelBuilder } from '../../three/roasterScene';
+
+export const build: ModelBuilder = ({ add, mat, partGroup, steel }) => {
+	const bodyGroup = partGroup('body', [0, 0, 0]);
+
+	// Drum / body: a horizontal cylinder
+	const body = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(1.15, 1.15, 2.4, 64, 1, true).rotateX(Math.PI / 2),
+		mat({ color: '#1b1b1f', roughness: 0.5, metalness: 0.45, side: THREE.DoubleSide }, true),
+		'body',
+		{ edges: true }
+	);
+	body.position.set(0, 2.6, 0);
+
+	// Front plate
+	const plate = add(
+		bodyGroup,
+		new THREE.TorusGeometry(1.18, 0.07, 16, 64),
+		steel(),
+		'frontPlate'
+	);
+	plate.position.set(0, 2.6, 1.2);
+
+	// Door + handle
+	const doorGroup = partGroup('door', [0, 0, 1.4]);
+	const door = add(doorGroup, new THREE.CircleGeometry(0.98, 48), mat({ color: '#24242a', roughness: 0.3, metalness: 0.6 }), 'door');
+	door.position.set(0, 2.6, 1.21);
+	const handle = add(doorGroup, new THREE.CylinderGeometry(0.05, 0.05, 0.6, 16).rotateZ(Math.PI / 2), steel(), 'door');
+	handle.position.set(0, 2.6, 1.32);
+
+	// Hopper: a cone on top
+	const hopper = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.75, 0.2, 1.1, 32, 1, true),
+		mat({ color: '#101012', roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }, true),
+		'hopper',
+		{ edges: true }
+	);
+	hopper.position.set(0, 3.75, -0.2);
+
+	// Cooling tray: a shallow pan at the front
+	const tray = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.62, 0.62, 0.12, 40),
+		steel(),
+		'coolingTray'
+	);
+	tray.position.set(0, 1.9, 1.55);
+
+	// Legs
+	for (const x of [-0.85, 0.85]) {
+		for (const z of [-0.9, 0.9]) {
+			const leg = add(bodyGroup, new THREE.CylinderGeometry(0.07, 0.07, 1.55, 12), steel(), 'legs');
+			leg.position.set(x, 1.0, z);
+		}
+	}
+
+	return {
+		scale: 0.85,
+		offset: [0, -1.9, 0],
+		homeTarget: [0, 0, 0],
+		homePosition: [5.4, 3.2, 6.4],
+		flightDistance: 4.2
+	};
+};

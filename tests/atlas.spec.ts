@@ -1,0 +1,82 @@
+import { test, expect } from '@playwright/test';
+import { BULLET_R2 } from '../src/lib/roasters/aillio-bullet-r2/roaster';
+import { PROBAT_L12 } from '../src/lib/roasters/probat-l12/roaster';
+
+test.describe('Roaster atlas', () => {
+	test('shows the Bullet R2 map, tasks and step-by-step detail', async ({ page }) => {
+		await page.goto('/');
+
+		await expect(page.locator('.maintenance')).toBeVisible();
+		await expect(page.locator('.roaster-chip.active')).toContainText('Bullet R2');
+		await expect(page.locator('.viewer canvas')).toBeVisible({ timeout: 15000 });
+
+		const cards = page.locator('.task-card');
+		await expect(cards).toHaveCount(BULLET_R2.tasks.length);
+		await expect(page.locator('.hotspot')).toHaveCount(BULLET_R2.tasks.length);
+
+		// Overview until something is picked
+		await expect(page.locator('.detail .overview')).toBeVisible();
+
+		// Pick the impeller from the list
+		const impeller = BULLET_R2.tasks.find((t) => t.id === 'impeller')!;
+		await cards.filter({ hasText: 'Impeller' }).click();
+		const detail = page.locator('.detail');
+		await expect(detail.locator('.detail-title')).toContainText('Impeller');
+		await expect(detail.locator('.steps li')).toHaveCount(impeller.steps.length);
+		await expect(page.locator('.tool[aria-label="Explode"]')).toHaveAttribute('aria-pressed', 'true');
+
+		// Checking a step updates progress
+		await detail.locator('.steps li').first().locator('label').click();
+		await expect(detail.locator('.progress')).toHaveText(`1/${impeller.steps.length}`);
+
+		// Video loads only after clicking the poster
+		await expect(detail.locator('iframe')).toHaveCount(0);
+		await detail.locator('.video-poster').click();
+		await expect(detail.locator('iframe')).toHaveAttribute(
+			'src',
+			new RegExp(`player\\.vimeo\\.com/video/${impeller.video!.id}`)
+		);
+
+		// Hotspot selects too (dispatch directly: the dot moves with the 3D scene)
+		await page.locator('.hotspot[data-task="cooling-tray"]').dispatchEvent('click');
+		await expect(detail.locator('.detail-title')).toContainText('Cooling Tray');
+
+		// Keyboard stepping
+		await page.keyboard.press('ArrowRight');
+		await expect(detail.locator('.detail-title')).toContainText(BULLET_R2.tasks[3].name);
+
+		await page.locator('.tool[aria-label="Reset view"]').click();
+		await expect(page.locator('.detail .overview')).toBeVisible();
+	});
+
+	test('switches to the Probat L12 with its own tiers, tasks and videos', async ({ page }) => {
+		await page.goto('/');
+		await page.locator('.roaster-chip', { hasText: 'L12' }).click();
+
+		await expect(page.locator('.roaster-chip.active')).toContainText('Probat');
+		await expect(page.locator('.hud-model')).toHaveText('L12');
+		await expect(page.locator('.viewer canvas')).toBeVisible({ timeout: 15000 });
+		await expect(page.locator('.task-card')).toHaveCount(PROBAT_L12.tasks.length);
+		await expect(page.locator('.hotspot')).toHaveCount(PROBAT_L12.tasks.length);
+		await expect(page.locator('.tier-stat')).toHaveCount(PROBAT_L12.tiers.length);
+
+		const fan = PROBAT_L12.tasks.find((t) => t.id === 'l12-roasting-fan')!;
+		await page.locator('.task-card', { hasText: 'Roasting Fan' }).click();
+		const detail = page.locator('.detail');
+		await expect(detail.locator('.detail-title')).toContainText('Roasting Fan');
+		await expect(detail.locator('.steps li')).toHaveCount(fan.steps.length);
+		if (fan.video) {
+			await detail.locator('.video-poster').click();
+			await expect(detail.locator('iframe')).toHaveAttribute(
+				'src',
+				new RegExp(
+					`${fan.video.provider === 'youtube' ? 'youtube-nocookie' : 'player'}\\.com/embed/${fan.video.id}`
+				)
+			);
+		}
+
+		// Switching back restores the Bullet
+		await page.locator('.roaster-chip', { hasText: 'Bullet' }).click();
+		await expect(page.locator('.task-card')).toHaveCount(BULLET_R2.tasks.length);
+	});
+});

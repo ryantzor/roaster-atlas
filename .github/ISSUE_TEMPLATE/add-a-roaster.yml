@@ -1,0 +1,33 @@
+name: Add a roaster
+description: Suggest a machine for the atlas, or volunteer to map one.
+title: 'Roaster: <brand> <model>'
+labels: ['roaster']
+body:
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      placeholder: Probat P12-2, 2019
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Manual / maintenance source
+      description: Link to the manual, service bulletin or teardown you'd use.
+      placeholder: https://…
+    validations:
+      required: true
+  - type: dropdown
+    id: helping
+    attributes:
+      label: Are you building it?
+      options:
+        - Yes, I'll open a PR
+        - No, just suggesting it
+        - Maybe — I can provide photos/measurements
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Access to the machine, photos, known maintenance intervals, oddities.

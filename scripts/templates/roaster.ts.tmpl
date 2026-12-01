@@ -1,0 +1,47 @@
+// {{BRAND}} {{MODEL}}
+// Starter data from `npm run new:roaster`. Replace the example tier/task with the
+// real maintenance schedule from the manual, then run `npm run validate`.
+import type { MaintenanceTierInfo, Roaster } from '../types';
+
+const TIERS: MaintenanceTierInfo[] = [
+	{ id: 'routine', label: 'Routine', cadence: 'Every session', color: '#00ffbf' },
+	{ id: 'periodic', label: 'Periodic', cadence: 'Every few months', color: '#7e78d2' }
+];
+
+export const {{VAR}}: Roaster = {
+	id: '{{ID}}',
+	brand: '{{BRAND}}',
+	model: '{{MODEL}}',
+	owned: true,
+	capacity: '{{CAPACITY}}',
+	notes: [
+		'Only work on the roaster when it has completely cooled down and is unplugged.',
+		'Edit src/lib/roasters/{{ID}}/roaster.ts to add your real maintenance tasks.'
+	],
+	docsUrl: '{{DOCS_URL}}',
+	docsLabel: "Owner's manual",
+	videoLibraryUrl: '{{DOCS_URL}}',
+	tiers: TIERS,
+	tasks: [
+		{
+			id: 'clean-door',
+			name: 'Clean the door glass',
+			tier: 'routine',
+			interval: 'Every session',
+			trigger: 'After the roaster has cooled down at the end of the day.',
+			location: 'Front door',
+			estMinutes: 5,
+			tools: ['Microfibre cloth', 'Warm water'],
+			steps: [
+				'Wipe the inside of the door glass with a damp cloth.',
+				'Dry it fully before closing the door.'
+			],
+			// 'door' is a part id created in model.ts: add(..., 'door')
+			parts: ['door'],
+			// Point on the model (same units as model.ts) and the camera direction to view it from.
+			anchor: [0, 2.4, 1.9],
+			view: [0, 0.15, 1],
+			docUrl: '{{DOCS_URL}}'
+		}
+	]
+};
