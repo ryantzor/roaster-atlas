@@ -22,7 +22,7 @@ export const PROBAT_L12: Roaster = {
 	id: 'probat-l12',
 	brand: 'Probat',
 	model: 'L12',
-	owned: false,
+	owned: true,
 	capacity: '12 kg gas drum',
 	notes: [
 		'Let it cool, switch off the power and lock it out before any work. Close the gas valve for burner work.',
