@@ -8,6 +8,8 @@ const MANUAL =
 	'https://media.exapro.com/product/2025/05/P250505247/75138b409dfb384ea0863f86e22e6017/probat-probatone-l-12-e-p250505247_10.pdf';
 const SM_DEEP_CLEAN = 'https://library.sweetmarias.com/probat-l12-deep-clean/';
 const SM_FAN = 'https://library.sweetmarias.com/cleaning-out-the-squirrel-cage/';
+const SM_BEARINGS = 'https://library.sweetmarias.com/l12-finding-my-bearings/';
+const SM_BELTS = 'https://library.sweetmarias.com/probat-coffee-roaster-replacement-belts/';
 const P_SERIES = 'Probat P-series tutorial: same idea on the L12, hardware differs a bit.';
 
 const PROBAT_TIERS: MaintenanceTierInfo[] = [
@@ -94,7 +96,8 @@ export const PROBAT_L12: Roaster = {
 				'Make sure the sieve is empty and the agitator is off.',
 				'Work the cooling sieve cleaner across the perforated floor to clear blocked holes.',
 				'Brush the loosened bits toward the center and vacuum them up.',
-				'Wipe the sieve wall and the agitator arms.'
+				'Wipe the sieve wall and the agitator arms.',
+				'Inspect the agitator brushes (Pos. 5 & 6) and scraper (Pos. 9) for wear; replace them when they stop sweeping beans cleanly.'
 			],
 			docUrl: MANUAL,
 			docLabel: 'Manual: maintenance table',
@@ -210,12 +213,13 @@ export const PROBAT_L12: Roaster = {
 				'Lock out the power.',
 				'Remove the rear cover.',
 				'Oil the drum drive chain along its length while turning the drum by hand.',
-				'Wipe off the excess, check chain tension, and refit the cover.'
+				'Wipe off the excess, check chain slack (a little slack is fine as long as it does not skip) and give the flat drive belt a quick look for cracks or glazing.',
+				'Refit the rear cover and confirm it engages the rear interlock limit switch (Pos. 63).'
 			],
 			docUrl: MANUAL,
 			docLabel: 'Manual: lubrication schedule',
 			parts: ['driveChain'],
-			anchor: [0.75, 9.2, -8.4],
+			anchor: [0.2, 10.2, -8.5],
 			view: [0.45, 0.3, -1],
 			reveal: 'explode'
 		},
@@ -253,21 +257,35 @@ export const PROBAT_L12: Roaster = {
 			reveal: 'explode'
 		},
 		{
-			id: 'l12-drum-bearings',
-			name: 'Drum Bearings',
+			id: 'l12-front-bearing',
+			name: 'Front Drum Bearing (Grease & Replace)',
 			tier: 'yearly',
 			interval: 'Every 2,000 h',
 			trigger:
-				'Regrease the front and rear drum bearings every 2,000 operating hours. Change the grease completely every 4,000 h.',
-			location: 'Front bearing behind the front plate hub, rear bearing at the back',
+				'Relubricate every 2,000 h (every 500 h on Probat’s newer P-series schedule) and change grease completely every 4,000 h. Inspect and replace the front bearing (Pos. 4) and felt ring (Pos. 8) regularly as wear items — roughly every 2,000–4,000 h or immediately on play, roughness, or squeaking.',
+			location: 'Front drum bearing hub, center of the front faceplate above the discharge door',
 			estMinutes: 45,
-			tools: ['Grease gun', 'High-temp grease (e.g. Calypsol G203)', 'Rags'],
+			tools: [
+				'Hex socket keys',
+				'High-temp bearing grease (e.g. Calypsol G203 / Rivolta F.L.G. GT-2)',
+				'Replacement front bearing (Pos. 4) & felt ring (Pos. 8)',
+				'Clean rags',
+				'Bearing puller / pipe & soft hammer (for replacement)'
+			],
 			steps: [
-				'Lock out the power.',
-				'Grease the front drum bearing at its fitting.',
-				'Remove the rear cover and grease the rear drum bearing.',
-				'Also regrease the other bearing points on the lubrication chart at 2,000 h.',
-				'At 4,000 h, clean out the old grease and repack with fresh high-temp grease.'
+				'Let the roaster cool down fully, then switch off and lock out the power.',
+				'Remove the three screws holding the front bearing cap and pull the cap off the center hub.',
+				'Scoop and wipe out the old baked grease from the open front bearing (Pos. 4) and check the felt seal ring (Pos. 8) behind it.',
+				'Turn the drum by hand and feel for grittiness, radial play, squeaking, or a damaged bearing cage.',
+				'For routine regreasing, pack fresh high-temp bearing grease directly into the bearing and reinstall the cap and three screws (full clean-out and repack at 4,000 h).',
+				'For bearing replacement: pull the front bearing housing off the axle, press or tap out the worn bearing (Pos. 4) and felt ring (Pos. 8), clean the housing, seat the new bearing and felt ring, pack with fresh high-temp grease, reassemble, and recheck the drum gap once hot.'
+			],
+			tips: [
+				'The front faceplate runs much hotter than the rear, so front bearing grease cooks dry first — checking and repacking it every 500 h (as Probat specifies on the successor P-series) extends bearing life dramatically.',
+				'Keep a spare front deep-groove bearing (Pos. 4) and felt ring (Pos. 8) on hand.'
+			],
+			warnings: [
+				'Do not let a noisy or dry front bearing keep running. A seized front bearing can grind a groove into the drum axle and require machining.'
 			],
 			video: {
 				title: 'Greasing of the front bearing',
@@ -276,11 +294,43 @@ export const PROBAT_L12: Roaster = {
 				note: P_SERIES
 			},
 			docUrl: MANUAL,
-			docLabel: 'Manual: lubrication schedule',
-			parts: ['rearBearing', 'frontBearing'],
-			anchor: [0, 12.6, -7.7],
-			view: [0.7, 0.35, -1],
-			reveal: 'xray'
+			docLabel: 'Manual: lubrication schedule & spare parts',
+			parts: ['frontBearing'],
+			anchor: [-0.28, 11.9, 0.45],
+			view: [-0.25, 0.2, 1]
+		},
+		{
+			id: 'l12-drum-bearings',
+			name: 'Rear Drum & Drive Shaft Bearings',
+			tier: 'yearly',
+			interval: 'Every 2,000 h',
+			trigger:
+				'Relubricate the rear drum bearing (Pos. 3) and the cylinder-drive countershaft bearings (Pos. 19 & 20) every 2,000 operating hours. Change grease completely every 4,000 h, and replace bearings or felt rings if worn.',
+			location: 'Back of the roaster, behind the rear cover (drum axle & large belt-pulley shaft)',
+			estMinutes: 60,
+			tools: [
+				'High-temp grease (e.g. Calypsol G203)',
+				'Socket & wrench set',
+				'Rags',
+				'Large socket / pipe & hammer (if replacing a bearing)'
+			],
+			steps: [
+				'Let the roaster cool, then switch off and lock out the power.',
+				'Remove the rear cover.',
+				'Relubricate the rear drum bearing (Pos. 3) on the back of the drum shaft with high-temp grease.',
+				'Relubricate the two cylinder-drive countershaft bearings (Pos. 19 & 20) on the intermediate belt-pulley / chain-sprocket shaft.',
+				'At 4,000 h, open the housings, clean out all old grease, inspect the bearing cages and felt rings (Pos. 7 & 22), and repack with fresh high-temp grease.',
+				'If any bearing cage is tweaked, rough, or noisy, remove the drive chain/pulley, pull the housing off the axle, tap out the old bearing evenly, seat a new bearing and felt ring, grease, and reassemble.'
+			],
+			tips: [
+				"Sweet Maria's found a damaged rear bearing cage during routine greasing even before it made noise — inspect the cage whenever you open the housing."
+			],
+			docUrl: SM_BEARINGS,
+			docLabel: "Sweet Maria's: L12 rear bearing replacement",
+			parts: ['rearBearing'],
+			anchor: [0, 12.15, -7.75],
+			view: [-0.22, 0.28, -1],
+			reveal: 'explode'
 		},
 		{
 			id: 'l12-burner-inspection',
@@ -361,7 +411,7 @@ export const PROBAT_L12: Roaster = {
 			tier: 'as-needed',
 			interval: 'Scraping / chips',
 			trigger:
-				'Adjust if you hear scraping (gap too small) or bean fragments fall out of the drum (gap too large).',
+				'Adjust if you hear scraping (gap too small), bean fragments fall out of the drum (gap too large), or after replacing the front drum bearing.',
 			location: 'Front drum bearing housing',
 			estMinutes: 30,
 			tools: ['Hex socket key', 'Hook spanner 80/90', 'Heat gloves'],
@@ -371,13 +421,72 @@ export const PROBAT_L12: Roaster = {
 				'Turn the bearing housing with the hook spanner. Clockwise opens the gap, counter-clockwise closes it.',
 				'Tighten the three screws again.'
 			],
+			tips: [
+				'On newer Probatone/P-series machines, factory cold clearance is 0.5 mm (checked with a feeler gauge through the discharge flap), but final fine-tuning is always done hot.'
+			],
 			warnings: ['This is done hot. Wear heat-resistant gloves.'],
 			video: { title: 'Adjusting the drum gap', provider: 'youtube', id: 'jFH8xykdLTk', note: P_SERIES },
 			docUrl: MANUAL,
 			docLabel: 'Manual: drum gap',
 			parts: ['frontBearing'],
-			anchor: [0, 11.6, 0.55],
+			anchor: [0.28, 11.35, 0.45],
 			view: [0.3, 0.15, 1]
+		},
+		{
+			id: 'l12-drive-belt',
+			name: 'Flat Drive Belt & Tension',
+			tier: 'as-needed',
+			interval: 'Slipping / worn',
+			trigger:
+				'Inspect whenever you oil the drive chain (300 h). Adjust tension if the belt slips or feels tight; replace if stretched, cracked, or glazed.',
+			location: 'Back of the roaster, between the drive motor and large upper countershaft pulley',
+			estMinutes: 30,
+			tools: ['Wrench set', 'Replacement flat belt (Pos. 18)'],
+			steps: [
+				'Lock out the power and remove the rear cover.',
+				'Press the flat belt (Pos. 18) with light finger pressure — it should deflect easily rather than feel drum-tight.',
+				'To adjust tension, reach the upper pulley mounting nut from the front side (behind the cooling tray on the wall dividing front and back), loosen it, and slide the large pulley up or down.',
+				'Recheck drum drive chain slack after moving the upper pulley, since both share the countershaft.',
+				'If the belt is cracked, stretched past adjustment, or slipping, replace it with an endless nylon-core leather flat belt sized to your pulleys.',
+				'Tighten the pulley nut and refit the rear cover.'
+			],
+			tips: [
+				'Over-tightening the flat belt can make it pop off the pulley or overload the countershaft bearings.'
+			],
+			docUrl: SM_BELTS,
+			docLabel: "Sweet Maria's: L12 replacement belts & tension",
+			parts: ['driveBelt'],
+			anchor: [1.15, 7.6, -8.15],
+			view: [-0.22, 0.22, -1],
+			reveal: 'explode'
+		},
+		{
+			id: 'l12-pressure-monitor',
+			name: 'Pressure Monitor Adjustment',
+			tier: 'as-needed',
+			interval: 'After repair / fault',
+			trigger:
+				'Check after fan or exhaust repairs, or if the drum drive switch will not latch or the burner stays cold.',
+			location: 'Lower-right rear compartment, behind the rear cover',
+			estMinutes: 15,
+			tools: ['Screwdriver'],
+			steps: [
+				'Remove the rear cover and locate the pressure monitor in the lower-right rear compartment.',
+				'Loosen the bolt on the synthetic cover of the pressure monitor and lift it off.',
+				'Set the pressure monitor to about -0.7 mbar (setting range -0.2 to -3 mbar), turning the adjustment dial clockwise only.',
+				'If the drum drive switch will not latch (switching pressure too low), turn clockwise until the drum drive switch latches.',
+				'If the machine runs but heating stays cold (switching pressure too high), turn clockwise past -0.4 mbar (click), then set to about -0.7 mbar, switch off and restart; if still cold, slowly increase switching pressure.',
+				'Refit the synthetic cover and rear panel.'
+			],
+			warnings: [
+				'The pressure monitor is a safety interlock that shuts down the burner if the fan fails or exhaust blocks. Never bypass it.'
+			],
+			docUrl: MANUAL,
+			docLabel: 'Manual: pressure monitor (p. 13)',
+			parts: ['pressureMonitor'],
+			anchor: [2.15, 3.45, -8.8],
+			view: [-0.25, 0.18, -1],
+			reveal: 'explode'
 		}
 	]
 };

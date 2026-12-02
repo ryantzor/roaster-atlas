@@ -49,8 +49,8 @@ export const BULLET_R2: Roaster = {
 			},
 			docUrl: `${R2_DOCS}#chaff-collector`,
 			parts: ['chaffCollector'],
-			anchor: [-0.85, 3.9, -2.0],
-			view: [-0.75, 0.4, -1]
+			anchor: [0.98, 3.35, -2.0],
+			view: [0.85, 0.35, -0.85]
 		},
 		{
 			id: 'chaff-filter',
@@ -76,8 +76,8 @@ export const BULLET_R2: Roaster = {
 			},
 			docUrl: `${R2_DOCS}#chaff-filter`,
 			parts: ['chaffFilter'],
-			anchor: [0, 3.78, -1.83],
-			view: [0.8, 0.25, -0.9],
+			anchor: [0.38, 3.14, -2.1],
+			view: [0.45, 0.38, -1.0],
 			reveal: 'explode'
 		},
 		{
@@ -130,8 +130,8 @@ export const BULLET_R2: Roaster = {
 			},
 			docUrl: `${R2_DOCS}#impeller`,
 			parts: ['impeller'],
-			anchor: [0, 3.82, -1.28],
-			view: [-0.9, 0.3, -0.8],
+			anchor: [-0.12, 3.14, -2.1],
+			view: [0.35, 0.4, -1.0],
 			reveal: 'explode'
 		},
 		{

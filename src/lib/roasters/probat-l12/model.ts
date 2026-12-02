@@ -608,7 +608,8 @@ export function buildProbatL12({ add, mat, partGroup, steel, darkSteel }: ModelK
 	igniter.position.set(1.05, 8.9, -1.2);
 	igniter.rotation.z = 0.5;
 
-	// Drum bearings: front hub (on the front plate centre) and the rear housing
+	// Drum bearings: front hub (on the front plate centre), rear drum bearing (Pos. 3),
+	// and intermediate drive countershaft bearings (Pos. 19/20)
 	const rearBearing = add(
 		inner,
 		new THREE.CylinderGeometry(0.55, 0.55, 0.5, 32).rotateX(Math.PI / 2),
@@ -622,8 +623,21 @@ export function buildProbatL12({ add, mat, partGroup, steel, darkSteel }: ModelK
 		mat({ color: '#d2a12b', roughness: 0.4, metalness: 0.9 }),
 		'rearBearing'
 	).position.set(0, DRUM_Y + 0.62, -7.75);
+	const counterBearing = add(
+		inner,
+		new THREE.CylinderGeometry(0.36, 0.36, 0.48, 28).rotateX(Math.PI / 2),
+		mat({ color: '#6b6f77', roughness: 0.45, metalness: 0.9 }),
+		'rearBearing'
+	);
+	counterBearing.position.set(0.35, 8.7, -7.75);
+	add(
+		inner,
+		new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12),
+		mat({ color: '#d2a12b', roughness: 0.4, metalness: 0.9 }),
+		'rearBearing'
+	).position.set(0.35, 9.12, -7.75);
 
-	// Drive chain: drum sprocket to the drive motor sprocket
+	// Drive chain (drum sprocket down to countershaft sprocket) + flat drive belt (countershaft pulley to motor)
 	const sprocketMat = mat({ color: '#4d5057', roughness: 0.45, metalness: 0.95 });
 	const drumSprocket = add(
 		inner,
@@ -631,24 +645,24 @@ export function buildProbatL12({ add, mat, partGroup, steel, darkSteel }: ModelK
 		sprocketMat,
 		'driveChain'
 	);
-	drumSprocket.position.set(0, DRUM_Y, -8.4);
-	const motorSprocket = add(
+	drumSprocket.position.set(0, DRUM_Y, -8.5);
+	const counterSprocket = add(
 		inner,
 		new THREE.CylinderGeometry(0.32, 0.32, 0.12, 24).rotateX(Math.PI / 2),
 		sprocketMat,
 		'driveChain'
 	);
-	motorSprocket.position.set(1.3, 6.9, -8.4);
+	counterSprocket.position.set(0.35, 8.7, -8.5);
 	const chainPts: THREE.Vector3[] = [];
 	const c1 = new THREE.Vector2(0, DRUM_Y);
-	const c2 = new THREE.Vector2(1.3, 6.9);
+	const c2 = new THREE.Vector2(0.35, 8.7);
 	for (let i = 0; i < 24; i++) {
-		const a = Math.PI * 0.08 + (i / 23) * Math.PI * 1.1;
-		chainPts.push(new THREE.Vector3(c1.x + Math.cos(a) * 0.8, c1.y + Math.sin(a) * 0.8, -8.4));
+		const a = Math.PI * 0.05 + (i / 23) * Math.PI * 1.1;
+		chainPts.push(new THREE.Vector3(c1.x + Math.cos(a) * 0.8, c1.y + Math.sin(a) * 0.8, -8.5));
 	}
 	for (let i = 0; i < 16; i++) {
-		const a = Math.PI * 1.18 + (i / 15) * Math.PI * 0.9;
-		chainPts.push(new THREE.Vector3(c2.x + Math.cos(a) * 0.37, c2.y + Math.sin(a) * 0.37, -8.4));
+		const a = Math.PI * 1.15 + (i / 15) * Math.PI * 0.9;
+		chainPts.push(new THREE.Vector3(c2.x + Math.cos(a) * 0.37, c2.y + Math.sin(a) * 0.37, -8.5));
 	}
 	const chain = add(
 		inner,
@@ -657,13 +671,76 @@ export function buildProbatL12({ add, mat, partGroup, steel, darkSteel }: ModelK
 		'driveChain'
 	);
 	chain.castShadow = false;
+
+	// Large spoked flat-belt flywheel pulley on the countershaft + flat drive belt (Pos. 18) to drive motor
+	const pulleyMat = mat({ color: '#585c63', roughness: 0.45, metalness: 0.9 });
+	add(inner, new THREE.TorusGeometry(1.02, 0.07, 10, 48), pulleyMat, 'driveBelt').position.set(
+		0.35,
+		8.7,
+		-8.15
+	);
+	for (let i = 0; i < 5; i++) {
+		const spoke = add(inner, new THREE.BoxGeometry(0.08, 1.98, 0.06), pulleyMat, 'driveBelt');
+		spoke.position.set(0.35, 8.7, -8.15);
+		spoke.rotation.z = (i / 5) * Math.PI;
+	}
+	add(
+		inner,
+		new THREE.CylinderGeometry(0.3, 0.3, 0.18, 24).rotateX(Math.PI / 2),
+		pulleyMat,
+		'driveBelt'
+	).position.set(1.55, 6.2, -8.15);
+	const beltPts: THREE.Vector3[] = [];
+	const b1 = new THREE.Vector2(0.35, 8.7);
+	const b2 = new THREE.Vector2(1.55, 6.2);
+	for (let i = 0; i < 24; i++) {
+		const a = Math.PI * 0.1 + (i / 23) * Math.PI * 1.15;
+		beltPts.push(new THREE.Vector3(b1.x + Math.cos(a) * 1.09, b1.y + Math.sin(a) * 1.09, -8.15));
+	}
+	for (let i = 0; i < 16; i++) {
+		const a = Math.PI * 1.25 + (i / 15) * Math.PI * 0.85;
+		beltPts.push(new THREE.Vector3(b2.x + Math.cos(a) * 0.35, b2.y + Math.sin(a) * 0.35, -8.15));
+	}
+	const flatBelt = add(
+		inner,
+		new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beltPts, true), 180, 0.055, 6, true),
+		mat({ color: '#6b492b', roughness: 0.78, metalness: 0.1 }),
+		'driveBelt'
+	);
+	flatBelt.castShadow = false;
 	const driveMotor = add(
 		inner,
-		new THREE.CylinderGeometry(0.55, 0.55, 1.3, 24).rotateX(Math.PI / 2),
+		new THREE.CylinderGeometry(0.52, 0.52, 1.25, 24).rotateX(Math.PI / 2),
 		mat({ color: '#2c3a57', roughness: 0.5, metalness: 0.5 }),
-		'driveChain'
+		'driveBelt'
 	);
-	driveMotor.position.set(1.3, 6.9, -7.6);
+	driveMotor.position.set(1.55, 6.2, -7.45);
+
+	// Pressure monitor (-0.7 mbar safety switch) in lower-right rear compartment + rear cover limit switch (Pos. 63)
+	const pmBox = add(
+		inner,
+		new RoundedBoxGeometry(0.68, 0.72, 0.45, 2, 0.05),
+		mat({ color: '#2e3138', roughness: 0.55, metalness: 0.4 }),
+		'pressureMonitor'
+	);
+	pmBox.position.set(2.15, 3.4, -8.55);
+	add(
+		inner,
+		new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24).rotateX(Math.PI / 2),
+		mat({ color: '#c8cfd6', roughness: 0.25, metalness: 0.2 }),
+		'pressureMonitor'
+	).position.set(2.15, 3.45, -8.8);
+	add(
+		inner,
+		new THREE.BoxGeometry(0.18, 0.05, 0.04),
+		mat({ color: '#d9483b', roughness: 0.4 }),
+		'pressureMonitor'
+	).position.set(2.15, 3.45, -8.88);
+	add(
+		inner,
+		new RoundedBoxGeometry(0.22, 0.36, 0.2, 2, 0.03),
+		mat({ color: '#262930', roughness: 0.5, metalness: 0.5 })
+	).position.set(2.5, 11.2, -8.95);
 
 	// Roasting fan (squirrel cage) + motor at the back, low
 	const fanGroup = partGroup('roastingFan', [0, 0, -1.6]);
@@ -707,7 +784,7 @@ export function buildProbatL12({ add, mat, partGroup, steel, darkSteel }: ModelK
 
 	// ---------- Rear cover (louvred, two handles) + rear hood arch ----------
 	// swings out to the side so it doesn't block the view of the fan from behind
-	const backGroup = partGroup('backCover', [5.4, 0.4, -1.4]);
+	const backGroup = partGroup('backCover', [6.5, 0.4, -0.8]);
 	const louvreTex = canvasTexture(256, 512, (ctx) => {
 		ctx.fillStyle = '#c3c6c9';
 		ctx.fillRect(0, 0, 256, 512);

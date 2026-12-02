@@ -7,10 +7,11 @@ import { canvasTexture, seeded, type ModelKit, type BuiltModel } from '../../thr
 const R = 1.18; // body radius (~235 mm barrel)
 const C = 3.08; // drum axis height
 const FRONT_Z = 2.3; // front plate
-const BODY_BACK = FRONT_Z - 3.68; // where the chaff collector starts
-const CAP_LEN = 1.42; // chaff collector length
+const BODY_BACK = FRONT_Z - 3.68; // where the rear tail (squirrel cage + chaff collector) starts
+const CAP_LEN = 1.42; // rear tail length
 const DRUM_Z = FRONT_Z - 0.12 - 1.55;
-const FILTER_Z = BODY_BACK - 0.45;
+const IMP_Y = C + 0.06; // shared X-axis centerline of impeller & chaff filter
+const IMP_Z = BODY_BACK - 0.72;
 const TRAY_Z = FRONT_Z + 1.2;
 
 export function buildBulletR2({ add, mat, partGroup, steel, darkSteel, partMeshes }: ModelKit): BuiltModel {
@@ -561,36 +562,295 @@ export function buildBulletR2({ add, mat, partGroup, steel, darkSteel, partMeshe
 	const topScrew = add(panel, screwGeo, steel(), 'controlHousing');
 	topScrew.position.set(0, PANEL_R - 0.07, 0.09);
 
-	// ---------- Back assembly ----------
-	const impellerGroup = partGroup('impeller', [0, 0, -0.75]);
-	const impSpin = new THREE.Group();
-	impSpin.position.set(0, C, BODY_BACK + 0.1);
-	impellerGroup.add(impSpin);
-	const alu = mat({ color: '#cfd2d7', roughness: 0.32, metalness: 1 });
-	add(impSpin, new THREE.CylinderGeometry(0.74, 0.74, 0.035, 48).rotateX(Math.PI / 2), alu, 'impeller');
-	for (let i = 0; i < 28; i++) {
-		const blade = add(impSpin, new THREE.BoxGeometry(0.025, 0.18, 0.28), alu, 'impeller');
-		const a = (i / 28) * Math.PI * 2;
-		blade.position.set(Math.cos(a) * 0.64, Math.sin(a) * 0.64, -0.15);
-		blade.rotation.z = a + 0.4;
-	}
-	add(
-		impSpin,
-		new THREE.CylinderGeometry(0.13, 0.13, 0.26, 24).rotateX(Math.PI / 2),
-		darkSteel(),
-		'impeller'
-	).position.z = -0.1;
+	// ---------- Back assembly (split vertically at x = 0: -x squirrel cage housing, +x chaff collector) ----------
+	// Rear barrel bulkhead, drum pulley, exhaust pipe outlet duct, and coil fan 2 (visible when chaff collector is off)
+	const bulkhead = add(
+		bodyGroup,
+		new THREE.CircleGeometry(R - 0.01, 64).rotateY(Math.PI),
+		mat({ color: '#141416', roughness: 0.65, metalness: 0.4, side: THREE.DoubleSide }, true)
+	);
+	bulkhead.position.set(0, C, BODY_BACK + 0.01);
+	// Drum belt pulley sitting between the body and the squirrel cage housing
+	const pulley = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.26, 0.26, 0.16, 32).rotateX(Math.PI / 2),
+		steel(),
+		'drum'
+	);
+	pulley.position.set(0, C, BODY_BACK - 0.1);
+	add(bodyGroup, new THREE.TorusGeometry(0.24, 0.025, 8, 32), darkSteel(), 'drum').position.set(
+		0,
+		C,
+		BODY_BACK - 0.1
+	);
+	// Exhaust pipe exit duct at top-back of barrel, feeding into the chaff collector
+	const exhaustExit = add(
+		bodyGroup,
+		new RoundedBoxGeometry(0.32, 0.38, 0.24, 2, 0.04),
+		mat({ color: '#1a1a1d', roughness: 0.6, metalness: 0.4 }),
+		'exhaustPipe'
+	);
+	exhaustExit.position.set(0.16, C + 0.88, BODY_BACK - 0.11);
+	const exhaustExitHole = add(
+		bodyGroup,
+		new THREE.PlaneGeometry(0.22, 0.28),
+		mat({ color: '#2b180b', roughness: 0.9 }),
+		'exhaustPipe',
+		{ shadow: false }
+	);
+	exhaustExitHole.rotation.y = Math.PI;
+	exhaustExitHole.position.set(0.16, C + 0.88, BODY_BACK - 0.232);
 
-	// Chaff collector: rounded "bullet" tail with vent holes, recessed grips, exhaust port on top
-	const collector = partGroup('chaffCollector', [0, 0, -2.2]);
+	// Shared bullet-tail lathe profile (extends along -z from BODY_BACK to BODY_BACK - CAP_LEN)
 	const tailR = 0.46;
-	const tail: THREE.Vector2[] = [new THREE.Vector2(R, 0), new THREE.Vector2(R, -(CAP_LEN - tailR))];
+	const tail: THREE.Vector2[] = [new THREE.Vector2(R, 0), new THREE.Vector2(R * 0.97, -(CAP_LEN - tailR))];
 	for (let i = 1; i <= 16; i++) {
 		const a = (i / 16) * (Math.PI / 2);
-		tail.push(new THREE.Vector2(R - tailR + Math.cos(a) * tailR, -(CAP_LEN - tailR) - Math.sin(a) * tailR));
+		tail.push(
+			new THREE.Vector2(R * 0.97 - tailR + Math.cos(a) * tailR, -(CAP_LEN - tailR) - Math.sin(a) * tailR)
+		);
 	}
 	tail.push(new THREE.Vector2(0, -CAP_LEN));
-	const capGeo = new THREE.LatheGeometry(tail, 128).rotateX(Math.PI / 2);
+
+	// Helper: 2D vertical divider plate matching the tail cross-section in local (z, y) coordinates
+	const makeDividerPlate = (holeR: number) => {
+		const s = new THREE.Shape();
+		const straight = CAP_LEN - tailR;
+		s.moveTo(0, -R + 0.04);
+		s.lineTo(straight, -R * 0.97 + 0.04);
+		for (let i = 1; i <= 12; i++) {
+			const a = (i / 12) * (Math.PI / 2);
+			s.lineTo(straight + Math.sin(a) * (tailR - 0.04), -(R * 0.97 - tailR + Math.cos(a) * (tailR - 0.04)));
+		}
+		for (let i = 12; i >= 0; i--) {
+			const a = (i / 12) * (Math.PI / 2);
+			s.lineTo(straight + Math.sin(a) * (tailR - 0.04), R * 0.97 - tailR + Math.cos(a) * (tailR - 0.04));
+		}
+		s.lineTo(0, R - 0.04);
+		s.closePath();
+		const hole = new THREE.Path();
+		hole.absarc(BODY_BACK - IMP_Z, IMP_Y - C, holeR, 0, Math.PI * 2, false);
+		s.holes.push(hole);
+		return new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: false, curveSegments: 32 });
+	};
+
+	const holeGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10);
+	const q = new THREE.Quaternion();
+	const up = new THREE.Vector3(0, 1, 0);
+	const addTailVents = (parent: THREE.Object3D, side: -1 | 1, part?: string) => {
+		const mats: THREE.Matrix4[] = [];
+		for (let col = 0; col < 3; col++) {
+			for (let row = 0; row < 15; row++) {
+				const a = THREE.MathUtils.degToRad(-42 + row * 6 + (col % 2) * 3);
+				const n = new THREE.Vector3(side * Math.cos(a), Math.sin(a), 0);
+				const p = new THREE.Vector3(n.x * (R + 0.001), C + n.y * (R + 0.001), BODY_BACK - 0.12 - col * 0.07);
+				q.setFromUnitVectors(up, n);
+				mats.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)));
+			}
+		}
+		const mesh = new THREE.InstancedMesh(
+			holeGeo,
+			mat({ color: '#000000', emissive: '#ff6a10', emissiveIntensity: 0.06, roughness: 1 }),
+			mats.length
+		);
+		mats.forEach((m, i) => mesh.setMatrixAt(i, m));
+		if (part) {
+			mesh.userData.partId = part;
+			if (!partMeshes.has(part)) partMeshes.set(part, []);
+			partMeshes.get(part)!.push(mesh);
+		}
+		parent.add(mesh);
+	};
+
+	// Squirrel cage housing (-x half of the tail, stationary on the roaster body)
+	const sqShellGeo = new THREE.LatheGeometry(tail, 64, Math.PI, Math.PI).rotateX(Math.PI / 2);
+	const sqShell = add(
+		bodyGroup,
+		sqShellGeo,
+		mat({ color: '#141416', roughness: 0.6, metalness: 0.35, side: THREE.DoubleSide }, true),
+		undefined,
+		{ edges: true }
+	);
+	sqShell.position.set(0, C, BODY_BACK);
+	addTailVents(bodyGroup, -1);
+	const sqGrip = add(
+		bodyGroup,
+		new RoundedBoxGeometry(0.05, 0.6, 0.24, 3, 0.02),
+		mat({ color: '#0a0a0b', roughness: 0.8 }, true)
+	);
+	sqGrip.position.set(-(R - 0.015), C, BODY_BACK - 0.48);
+	const sqGripIn = add(
+		bodyGroup,
+		new RoundedBoxGeometry(0.03, 0.48, 0.14, 2, 0.01),
+		mat({ color: '#020202', roughness: 1 }),
+		undefined,
+		{ shadow: false }
+	);
+	sqGripIn.position.set(-(R + 0.003), C, BODY_BACK - 0.48);
+
+	// Flush recessed exhaust outlet on the top-rear curve of the -x squirrel cage housing (strictly flush; nothing protrudes above the tail)
+	const exhaustPort = add(
+		bodyGroup,
+		new THREE.PlaneGeometry(0.32, 0.36),
+		mat({
+			color: '#422814',
+			emissive: '#5a280a',
+			emissiveIntensity: 0.3,
+			roughness: 0.7,
+			metalness: 0.35,
+			side: THREE.DoubleSide
+		}),
+		undefined,
+		{ shadow: false }
+	);
+	exhaustPort.position.set(-0.22, C + R * 0.85, BODY_BACK - 1.07);
+	exhaustPort.rotation.set(-Math.PI / 2 - 0.68, 0, 0.14);
+	const exhaustPortRim = add(
+		bodyGroup,
+		new THREE.RingGeometry(0.15, 0.19, 32),
+		mat({ color: '#1b1b1e', roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide }),
+		undefined,
+		{ shadow: false }
+	);
+	exhaustPortRim.position.set(-0.22, C + R * 0.855, BODY_BACK - 1.075);
+	exhaustPortRim.rotation.set(-Math.PI / 2 - 0.68, 0, 0.14);
+
+	// Vertical silver face plate on the squirrel cage housing (faces +x) + recessed impeller scroll chamber
+	const sqPlateMat = mat({ color: '#bfc3c9', roughness: 0.38, metalness: 0.85, side: THREE.DoubleSide });
+	const sqPlate = add(bodyGroup, makeDividerPlate(0.55), sqPlateMat);
+	sqPlate.rotation.y = Math.PI / 2;
+	sqPlate.position.set(-0.04, C, BODY_BACK);
+	const scrollChamber = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.55, 0.55, 0.52, 48, 1, true).rotateZ(Math.PI / 2),
+		mat({ color: '#5c3c22', roughness: 0.75, metalness: 0.35, side: THREE.DoubleSide })
+	);
+	scrollChamber.position.set(-0.3, IMP_Y, IMP_Z);
+	const scrollBack = add(
+		bodyGroup,
+		new THREE.CircleGeometry(0.55, 48).rotateY(Math.PI / 2),
+		mat({ color: '#52341d', roughness: 0.8, metalness: 0.3 })
+	);
+	scrollBack.position.set(-0.55, IMP_Y, IMP_Z);
+	// Exhaust fan motor + horizontal shaft extending along +x into the impeller hub
+	const fanMotor = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.3, 0.3, 0.36, 32).rotateZ(Math.PI / 2),
+		darkSteel()
+	);
+	fanMotor.position.set(-0.74, IMP_Y, IMP_Z);
+	const fanShaft = add(
+		bodyGroup,
+		new THREE.CylinderGeometry(0.035, 0.035, 0.48, 16).rotateZ(Math.PI / 2),
+		steel()
+	);
+	fanShaft.position.set(-0.34, IMP_Y, IMP_Z);
+
+	// Impeller (squirrel cage wheel): oriented along the X-axis, open face toward +x (chaff collector)
+	const impellerGroup = partGroup('impeller', [0.78, 0, -0.05]);
+	const impSpin = new THREE.Group();
+	impSpin.position.set(-0.26, IMP_Y, IMP_Z);
+	impellerGroup.add(impSpin);
+	const alu = mat({ color: '#cfd2d7', roughness: 0.32, metalness: 1 });
+	// Back disc on the -x side
+	add(
+		impSpin,
+		new THREE.CylinderGeometry(0.49, 0.49, 0.03, 48).rotateZ(Math.PI / 2),
+		alu,
+		'impeller'
+	).position.x = -0.19;
+	// Front retaining ring on the +x open side
+	add(
+		impSpin,
+		new THREE.TorusGeometry(0.45, 0.038, 10, 48).rotateY(Math.PI / 2),
+		alu,
+		'impeller'
+	).position.x = 0.18;
+	// 28 radial squirrel-cage blades spanning along the X-axis
+	for (let i = 0; i < 28; i++) {
+		const blade = add(impSpin, new THREE.BoxGeometry(0.35, 0.11, 0.02), alu, 'impeller');
+		const a = (i / 28) * Math.PI * 2;
+		blade.position.set(0, Math.cos(a) * 0.42, Math.sin(a) * 0.42);
+		blade.rotation.x = a + 0.38;
+	}
+	// Center hub with set screw collar
+	add(
+		impSpin,
+		new THREE.CylinderGeometry(0.11, 0.11, 0.24, 24).rotateZ(Math.PI / 2),
+		darkSteel(),
+		'impeller'
+	).position.x = -0.06;
+
+	// Chaff filter: cylindrical stainless mesh basket oriented along the X-axis (closed +x end, open flanged -x end + rubber adapter)
+	const filterGroup = partGroup('chaffFilter', [1.58, 0, -0.1]);
+	const meshTex = canvasTexture(256, 256, (ctx) => {
+		ctx.fillStyle = '#000';
+		ctx.fillRect(0, 0, 256, 256);
+		ctx.strokeStyle = '#fff';
+		ctx.lineWidth = 3;
+		for (let i = 0; i <= 256; i += 10) {
+			ctx.beginPath();
+			ctx.moveTo(i, 0);
+			ctx.lineTo(i, 256);
+			ctx.moveTo(0, i);
+			ctx.lineTo(256, i);
+			ctx.stroke();
+		}
+	});
+	meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
+	meshTex.repeat.set(5, 3);
+	const filterMat = mat({
+		color: '#c7cbd1',
+		alphaMap: meshTex,
+		transparent: true,
+		alphaTest: 0.3,
+		roughness: 0.32,
+		metalness: 1,
+		side: THREE.DoubleSide
+	});
+	const FILTER_R = 0.36;
+	const FILTER_LEN = 0.64;
+	const FILTER_X = 0.38;
+	const filter = add(
+		filterGroup,
+		new THREE.CylinderGeometry(FILTER_R, FILTER_R, FILTER_LEN, 48, 1, true).rotateZ(Math.PI / 2),
+		filterMat,
+		'chaffFilter'
+	);
+	filter.position.set(FILTER_X, IMP_Y, IMP_Z);
+	// Closed mesh cap on the +x end (inside the chaff collector)
+	const filterCap = add(
+		filterGroup,
+		new THREE.CircleGeometry(FILTER_R, 48).rotateY(Math.PI / 2),
+		filterMat,
+		'chaffFilter'
+	);
+	filterCap.position.set(FILTER_X + FILTER_LEN / 2, IMP_Y, IMP_Z);
+	add(
+		filterGroup,
+		new THREE.TorusGeometry(FILTER_R, 0.022, 8, 48).rotateY(Math.PI / 2),
+		steel(),
+		'chaffFilter'
+	).position.set(FILTER_X + FILTER_LEN / 2, IMP_Y, IMP_Z);
+	// Open flanged steel lip on the -x end (facing the impeller)
+	add(
+		filterGroup,
+		new THREE.TorusGeometry(FILTER_R + 0.03, 0.028, 10, 48).rotateY(Math.PI / 2),
+		steel(),
+		'chaffFilter'
+	).position.set(FILTER_X - FILTER_LEN / 2, IMP_Y, IMP_Z);
+	// Black rubber Chaff Filter Adapter ring around the open -x mouth
+	add(
+		filterGroup,
+		new THREE.TorusGeometry(FILTER_R + 0.08, 0.045, 10, 48).rotateY(Math.PI / 2),
+		mat({ color: '#141416', roughness: 0.85, metalness: 0.05 }),
+		'chaffFilter'
+	).position.set(FILTER_X - FILTER_LEN / 2 - 0.01, IMP_Y, IMP_Z);
+
+	// Chaff collector (+x half of the bullet tail): completely smooth on top (no exhaust port on top),
+	// with vertical silver inner mating plate, 5 mounting standoffs, vent holes, recessed grip, pull tab & "PULL TO EMPTY" strap
+	const collector = partGroup('chaffCollector', [2.45, 0, -0.15]);
+	const capGeo = new THREE.LatheGeometry(tail, 64, 0, Math.PI).rotateX(Math.PI / 2);
 	const cap = add(
 		collector,
 		capGeo,
@@ -601,87 +861,52 @@ export function buildBulletR2({ add, mat, partGroup, steel, darkSteel, partMeshe
 	cap.position.set(0, C, BODY_BACK);
 	const seam = add(
 		collector,
-		new THREE.TorusGeometry(R + 0.002, 0.012, 6, 128),
+		new THREE.TorusGeometry(R + 0.002, 0.012, 6, 64, Math.PI).rotateZ(-Math.PI / 2),
 		mat({ color: '#050505', roughness: 1 }),
 		'chaffCollector'
 	);
 	seam.position.set(0, C, BODY_BACK - 0.005);
+	addTailVents(collector, 1, 'chaffCollector');
 
-	const holeGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10);
-	const holes: THREE.Matrix4[] = [];
-	const q = new THREE.Quaternion();
-	const up = new THREE.Vector3(0, 1, 0);
-	for (const side of [-1, 1]) {
-		for (let col = 0; col < 3; col++) {
-			for (let row = 0; row < 15; row++) {
-				const a = THREE.MathUtils.degToRad(-42 + row * 6 + (col % 2) * 3);
-				const n = new THREE.Vector3(side * Math.cos(a), Math.sin(a), 0);
-				const p = new THREE.Vector3(n.x * (R + 0.001), C + n.y * (R + 0.001), BODY_BACK - 0.12 - col * 0.07);
-				q.setFromUnitVectors(up, n);
-				holes.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)));
-			}
-		}
-	}
-	const holeMesh = new THREE.InstancedMesh(
-		holeGeo,
-		mat({ color: '#000000', emissive: '#ff6a10', emissiveIntensity: 0.06, roughness: 1 }),
-		holes.length
-	);
-	holes.forEach((m, i) => holeMesh.setMatrixAt(i, m));
-	holeMesh.userData.partId = 'chaffCollector';
-	partMeshes.get('chaffCollector')!.push(holeMesh);
-	collector.add(holeMesh);
-
-	for (const side of [-1, 1]) {
-		const grip = add(
-			collector,
-			new RoundedBoxGeometry(0.05, 0.6, 0.24, 3, 0.02),
-			mat({ color: '#0a0a0b', roughness: 0.8 }, true),
-			'chaffCollector'
-		);
-		grip.position.set(side * (R - 0.012), C, BODY_BACK - 0.48);
-		const gripIn = add(
-			collector,
-			new RoundedBoxGeometry(0.03, 0.48, 0.14, 2, 0.01),
-			mat({ color: '#020202', roughness: 1 }),
-			'chaffCollector',
-			{ shadow: false }
-		);
-		gripIn.position.set(side * (R + 0.005), C, BODY_BACK - 0.48);
-	}
-
-	// Exhaust Port on top (open, with a short collar; vent hood hangs above it)
-	const portZ = BODY_BACK - 0.62;
-	const collar = add(
+	const grip = add(
 		collector,
-		new THREE.CylinderGeometry(0.4, 0.4, 0.09, 64, 1, true),
-		mat({ color: '#1d1d20', roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }, true),
+		new RoundedBoxGeometry(0.05, 0.6, 0.24, 3, 0.02),
+		mat({ color: '#0a0a0b', roughness: 0.8 }, true),
 		'chaffCollector'
 	);
-	collar.position.set(0, C + R + 0.01, portZ);
-	add(
+	grip.position.set(R - 0.015, C, BODY_BACK - 0.48);
+	const gripIn = add(
 		collector,
-		new THREE.TorusGeometry(0.4, 0.02, 10, 64).rotateX(Math.PI / 2),
-		steel(),
-		'chaffCollector'
-	).position.set(0, C + R + 0.055, portZ);
-	const portInside = add(
-		collector,
-		new THREE.CircleGeometry(0.39, 48).rotateX(-Math.PI / 2),
-		mat({ color: '#3a2615', emissive: '#5a2a08', emissiveIntensity: 0.35, roughness: 0.5, metalness: 0.6 }),
+		new RoundedBoxGeometry(0.03, 0.48, 0.14, 2, 0.01),
+		mat({ color: '#020202', roughness: 1 }),
 		'chaffCollector',
 		{ shadow: false }
 	);
-	portInside.position.set(0, C + R + 0.004, portZ);
+	gripIn.position.set(R + 0.003, C, BODY_BACK - 0.48);
 
-	// Pull tab (latch) underneath + "PULL TO EMPTY" strap
+	// Silver inner mounting plate on the -x face of the chaff collector + 5 machined mounting standoffs
+	const ccPlate = add(collector, makeDividerPlate(FILTER_R + 0.05), sqPlateMat, 'chaffCollector');
+	ccPlate.rotation.y = Math.PI / 2;
+	ccPlate.position.set(0.015, C, BODY_BACK);
+	const standoffGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.1, 16).rotateZ(Math.PI / 2);
+	for (const [sy, sz] of [
+		[C + 0.82, BODY_BACK - 0.22],
+		[C + 0.72, BODY_BACK - 1.05],
+		[C - 0.78, BODY_BACK - 0.22],
+		[C - 0.72, BODY_BACK - 1.02],
+		[C + 0.02, BODY_BACK - 1.24]
+	]) {
+		add(collector, standoffGeo, steel(), 'chaffCollector').position.set(-0.02, sy, sz);
+	}
+
+	// Pull tab (latch) underneath + "PULL TO EMPTY" strap on the rear plug
 	const latch = add(
 		collector,
-		new RoundedBoxGeometry(0.28, 0.1, 0.16, 2, 0.03),
+		new RoundedBoxGeometry(0.24, 0.1, 0.16, 2, 0.03),
 		mat({ color: '#0d0d0e', roughness: 0.55 }),
 		'chaffCollector'
 	);
-	latch.position.set(0, C - R + 0.01, BODY_BACK - CAP_LEN + 0.45);
+	latch.position.set(0.18, C - R + 0.02, BODY_BACK - CAP_LEN + 0.42);
 	const tagTex = canvasTexture(64, 256, (ctx) => {
 		ctx.fillStyle = '#0d0d0e';
 		ctx.fillRect(0, 0, 64, 256);
@@ -698,48 +923,14 @@ export function buildBulletR2({ add, mat, partGroup, steel, darkSteel, partMeshe
 		ctx.restore();
 	});
 	const tagMat = mat({ color: '#ffffff', map: tagTex, roughness: 0.9, side: THREE.DoubleSide });
-	const tag = add(collector, new THREE.PlaneGeometry(0.13, 0.5), tagMat, 'chaffCollector', { shadow: false });
-	tag.position.set(0.68, C - 0.46, BODY_BACK - CAP_LEN - 0.025);
-	tag.rotation.set(0, Math.PI * 0.85, 0.05);
-	const ring = add(collector, new THREE.TorusGeometry(0.04, 0.01, 6, 16), steel(), 'chaffCollector');
-	ring.position.set(0.68, C - 0.18, BODY_BACK - CAP_LEN - 0.02);
-	ring.rotation.y = Math.PI * 0.85;
-
-	const filterGroup = partGroup('chaffFilter', [0, 0, -1.35]);
-	const meshTex = canvasTexture(256, 256, (ctx) => {
-		ctx.fillStyle = '#000';
-		ctx.fillRect(0, 0, 256, 256);
-		ctx.strokeStyle = '#fff';
-		ctx.lineWidth = 3;
-		for (let i = 0; i <= 256; i += 10) {
-			ctx.beginPath();
-			ctx.moveTo(i, 0);
-			ctx.lineTo(i, 256);
-			ctx.moveTo(0, i);
-			ctx.lineTo(256, i);
-			ctx.stroke();
-		}
+	const tag = add(collector, new THREE.PlaneGeometry(0.13, 0.52), tagMat, 'chaffCollector', {
+		shadow: false
 	});
-	meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
-	meshTex.repeat.set(6, 2);
-	const filter = add(
-		filterGroup,
-		new THREE.CylinderGeometry(0.7, 0.7, 0.6, 48, 1, true).rotateX(Math.PI / 2),
-		mat({
-			color: '#c7cbd1',
-			alphaMap: meshTex,
-			transparent: true,
-			alphaTest: 0.3,
-			roughness: 0.3,
-			metalness: 1,
-			side: THREE.DoubleSide
-		}),
-		'chaffFilter'
-	);
-	filter.position.set(0, C, FILTER_Z);
-	for (const z of [FILTER_Z + 0.3, FILTER_Z - 0.3]) {
-		add(filterGroup, new THREE.TorusGeometry(0.7, 0.03, 8, 48), steel(), 'chaffFilter').position.set(0, C, z);
-	}
+	tag.position.set(0.14, C - 0.42, BODY_BACK - CAP_LEN - 0.04);
+	tag.rotation.set(0, Math.PI * 0.92, 0.03);
+	const ring = add(collector, new THREE.TorusGeometry(0.04, 0.01, 6, 16), steel(), 'chaffCollector');
+	ring.position.set(0.14, C - 0.13, BODY_BACK - CAP_LEN - 0.03);
+	ring.rotation.y = Math.PI * 0.92;
 
 	// ---------- Cooling tray (standard R2 tray: black drum with a perforated stainless basket) ----------
 	const trayBaseGroup = partGroup('coolingTrayBase', [0, 0, 1.5]);
@@ -822,7 +1013,7 @@ export function buildBulletR2({ add, mat, partGroup, steel, darkSteel, partMeshe
 		flightDistance: 7.6,
 		animate(dt) {
 			drumSpin.rotation.z -= dt * 0.9;
-			impSpin.rotation.z += dt * 5;
+			impSpin.rotation.x += dt * 5;
 		}
 	};
 }
