@@ -49,6 +49,25 @@ test.describe('Roaster atlas', () => {
 		await expect(page.locator('.detail .overview')).toBeVisible();
 	});
 
+	test('shows the loading animation while the 3D scene loads, then removes it', async ({ page }) => {
+		// Hold the scene chunk so the loader stays up long enough to assert on
+		await page.route(/roasterScene/, async (route) => {
+			await new Promise((r) => setTimeout(r, 3000));
+			await route.continue();
+		});
+		await page.goto('/');
+
+		const loader = page.locator('.roaster-loader');
+		await expect(loader).toBeVisible();
+		await expect(loader.locator('.kicker')).toHaveText('AILLIO BULLET R2');
+		await expect(loader.locator('.stage-word')).toHaveText(
+			/Heating the drum|Loading geometry|Aligning hotspots|Calibrating turntable/i
+		);
+
+		await expect(page.locator('.viewer canvas')).toBeVisible({ timeout: 15000 });
+		await expect(loader).toHaveCount(0);
+	});
+
 	test('tier chips jump to their task section', async ({ page }) => {
 		await page.goto('/');
 		const annual = page.locator('#tier-annual');
