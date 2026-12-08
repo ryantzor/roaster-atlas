@@ -3,6 +3,7 @@
 	import type { MaintenanceTask, MaintenanceTierInfo } from '$lib/roasters/types';
 	import type { RoasterScene } from '$lib/three/roasterScene';
 	import { loadRoasterModel } from '$lib/roasters';
+	import RoasterLoader from '$lib/components/RoasterLoader.svelte';
 
 	export let roasterId: string;
 	export let brand: string;
@@ -20,6 +21,9 @@
 	let scene: RoasterScene | null = null;
 	let failed = false;
 	let loading = true;
+	// The loader stays mounted (fading out via `done`) briefly after loading finishes, then unmounts
+	let loaderGone = false;
+	let loaderTimer: ReturnType<typeof setTimeout> | undefined;
 	let angle = 0;
 	let hotspotEls: Record<string, HTMLButtonElement> = {};
 	let hoveredId: string | null = null;
@@ -63,6 +67,7 @@
 				failed = true;
 			} finally {
 				loading = false;
+				loaderTimer = setTimeout(() => (loaderGone = true), 550);
 			}
 		})();
 		return () => {
@@ -70,7 +75,10 @@
 		};
 	});
 
-	onDestroy(() => scene?.dispose());
+	onDestroy(() => {
+		scene?.dispose();
+		if (loaderTimer) clearTimeout(loaderTimer);
+	});
 
 	$: scene?.setXray(xray);
 	$: scene?.setExploded(exploded);
@@ -142,8 +150,8 @@
 		{/each}
 	</div>
 
-	{#if loading}
-		<div class="status">Booting 3D view…</div>
+	{#if !loaderGone && !failed}
+		<RoasterLoader title={`${brand} ${model}`} done={!loading} />
 	{:else if failed}
 		<div class="status">3D view unavailable on this device (WebGL off?). The task list still works.</div>
 	{/if}
