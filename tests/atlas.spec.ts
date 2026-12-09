@@ -68,6 +68,39 @@ test.describe('Roaster atlas', () => {
 		await expect(loader).toHaveCount(0);
 	});
 
+	test('loops the loading animation for at least 3 seconds before revealing the 3D scene', async ({
+		page
+	}) => {
+		// Stamp (in page time) when the loader appears, gets `done`, and unmounts. An observer
+		// stamps at mutation time, so a busy main thread building geometry can't skew the delta.
+		await page.addInitScript(() => {
+			const times = {} as Record<string, number>;
+			(window as unknown as { __loaderTimes: Record<string, number> }).__loaderTimes = times;
+			const stamp = () => {
+				const el = document.querySelector('.roaster-loader');
+				if (el && !times.shown) times.shown = performance.now();
+				if (el?.classList.contains('done') && !times.done) times.done = performance.now();
+				if (!el && times.shown && !times.gone) times.gone = performance.now();
+			};
+			new MutationObserver(stamp).observe(document, {
+				childList: true,
+				subtree: true,
+				attributes: true
+			});
+		});
+		await page.goto('/');
+
+		const loader = page.locator('.roaster-loader');
+		await expect(loader).toBeVisible();
+		await expect(loader).toHaveCount(0, { timeout: 15000 });
+
+		const times = await page.evaluate(
+			() => (window as unknown as { __loaderTimes: Record<string, number> }).__loaderTimes
+		);
+		expect(times.done - times.shown).toBeGreaterThanOrEqual(2950);
+		expect(times.gone).toBeGreaterThanOrEqual(times.done);
+	});
+
 	test('tier chips jump to their task section', async ({ page }) => {
 		await page.goto('/');
 		const annual = page.locator('#tier-annual');
