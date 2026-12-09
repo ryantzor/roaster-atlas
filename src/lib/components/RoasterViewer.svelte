@@ -15,6 +15,9 @@
 	export let exploded = false;
 	export let autoRotate = true;
 
+	/** Minimum time the loader animation loops before the 3D scene is revealed, even if the chunk loads faster. */
+	const MIN_LOADER_MS = 3000;
+
 	const dispatch = createEventDispatcher<{ select: { id: string }; interact: void }>();
 
 	let container: HTMLDivElement;
@@ -24,6 +27,7 @@
 	// The loader stays mounted (fading out via `done`) briefly after loading finishes, then unmounts
 	let loaderGone = false;
 	let loaderTimer: ReturnType<typeof setTimeout> | undefined;
+	let minLoaderTimer: ReturnType<typeof setTimeout> | undefined;
 	let angle = 0;
 	let hotspotEls: Record<string, HTMLButtonElement> = {};
 	let hoveredId: string | null = null;
@@ -32,6 +36,7 @@
 
 	onMount(() => {
 		let disposed = false;
+		const startedAt = performance.now();
 		(async () => {
 			try {
 				// The model is a separate chunk, loaded only when this roaster is shown
@@ -66,18 +71,32 @@
 				console.error(`${brand} ${model} viewer failed to start`, err);
 				failed = true;
 			} finally {
-				loading = false;
-				loaderTimer = setTimeout(() => (loaderGone = true), 550);
+				if (disposed) return;
+				// Let the loader animation loop for at least MIN_LOADER_MS before revealing the
+				// 3D scene, even when the chunk finished loading sooner. Skipped on failure (show
+				// the error now) and for reduced-motion users (the loader is static for them).
+				const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				const wait =
+					failed || reducedMotion ? 0 : Math.max(0, MIN_LOADER_MS - (performance.now() - startedAt));
+				minLoaderTimer = setTimeout(() => {
+					if (disposed) return;
+					loading = false;
+					loaderTimer = setTimeout(() => {
+						if (!disposed) loaderGone = true;
+					}, 550);
+				}, wait);
 			}
 		})();
 		return () => {
 			disposed = true;
+			if (minLoaderTimer) clearTimeout(minLoaderTimer);
 		};
 	});
 
 	onDestroy(() => {
 		scene?.dispose();
 		if (loaderTimer) clearTimeout(loaderTimer);
+		if (minLoaderTimer) clearTimeout(minLoaderTimer);
 	});
 
 	$: scene?.setXray(xray);
